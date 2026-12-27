@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+.vercel/
+
+# Raw source frames (large, only needed for scripts/prepare_frames.py)
+video_frames_png/
+video2_frames_png/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# OS / Editor
+.DS_Store
+*.log

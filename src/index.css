@@ -1,0 +1,138 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-color: #0B0709;
+  --text-warm: #D8B9A3;
+  --accent-burgundy: #8A1F37;
+  --accent-burgundy-light: #C75D74;
+  --border-dim: rgba(216, 185, 163, 0.12);
+  --border-burgundy: rgba(138, 31, 55, 0.35);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  background-color: var(--bg-color);
+  color: var(--text-warm);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  overflow-x: hidden;
+  margin: 0;
+  padding: 0;
+}
+
+/* Luxury Editorial Typography */
+.font-display-hero {
+  font-family: 'Bodoni Moda', 'Playfair Display', serif;
+  font-stretch: 75%;
+  letter-spacing: -0.03em;
+  line-height: 0.82;
+  text-transform: uppercase;
+}
+
+.font-script-luxury {
+  font-family: 'Cormorant Upright', 'MonteCarlo', 'Great Vibes', cursive;
+  font-style: italic;
+}
+
+/* Subtle Film Grain / Noise Overlay */
+.luxury-noise {
+  background-image: radial-gradient(rgba(216, 185, 163, 0.03) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+/* Radial Glows */
+.burgundy-glow-center {
+  background: radial-gradient(circle at center, rgba(138, 31, 55, 0.28) 0%, rgba(70, 10, 24, 0.12) 45%, transparent 75%);
+}
+
+.burgundy-glow-hero {
+  background: radial-gradient(ellipse 70% 60% at 50% 45%, rgba(168, 43, 72, 0.28) 0%, rgba(82, 13, 29, 0.15) 50%, transparent 80%);
+}
+
+.burgundy-spotlight {
+  background: radial-gradient(circle 350px at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(199, 93, 116, 0.12) 0%, transparent 80%);
+}
+
+/* Canvas Mask Edge Fade */
+.canvas-mask-desktop {
+  mask-image: radial-gradient(ellipse 90% 80% at 50% 50%, black 50%, transparent 95%);
+  -webkit-mask-image: radial-gradient(ellipse 90% 80% at 50% 50%, black 50%, transparent 95%);
+}
+
+.canvas-mask-mobile {
+  mask-image: radial-gradient(ellipse 85% 85% at 50% 50%, black 55%, transparent 98%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 85% at 50% 50%, black 55%, transparent 98%);
+}
+
+/* Fine-line luxury panel cards */
+.editorial-panel {
+  background: rgba(18, 11, 14, 0.65);
+  border: 1px solid rgba(216, 185, 163, 0.12);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: border-color 0.3s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.3s ease, transform 0.3s ease;
+}
+
+.editorial-panel:hover {
+  border-color: rgba(199, 93, 116, 0.45);
+  background: rgba(22, 13, 18, 0.78);
+}
+
+/* Glass Pill Buttons */
+.pill-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.75rem 1.6rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(216, 185, 163, 0.22);
+  background: rgba(28, 14, 20, 0.6);
+  backdrop-filter: blur(8px);
+  color: #D8B9A3;
+  font-size: 0.85rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 500;
+  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  cursor: pointer;
+}
+
+.pill-button:hover {
+  border-color: #C75D74;
+  background: #8A1F37;
+  color: #FAF6F2;
+  box-shadow: 0 0 24px rgba(138, 31, 55, 0.45);
+  transform: translateY(-1px);
+}
+
+/* Custom Minimal Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0B0709;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #3A101C;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #8A1F37;
+}
+
+/* Reduced motion preference support */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
