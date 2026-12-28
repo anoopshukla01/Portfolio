@@ -17,3 +17,4 @@ video2_frames_png/
 # OS / Editor
 .DS_Store
 *.log
+.vercel

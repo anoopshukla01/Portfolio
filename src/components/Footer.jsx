@@ -15,7 +15,7 @@ export const Footer = () => {
   };
 
   return (
-    <footer className="relative w-full overflow-hidden border-t border-[#D8B9A3]/15 bg-[#0B0709]/75 backdrop-blur-md py-16 px-6 md:px-14 lg:px-20 z-20">
+    <footer className="relative w-full overflow-hidden border-t border-[#D8B9A3]/15 bg-[#0B0709]/75 backdrop-blur-md py-12 sm:py-16 px-4 sm:px-6 md:px-14 lg:px-20 z-20">
       {/* Bleeding flower decoration in footer area */}
       <div className="absolute -bottom-28 -left-20 w-72 h-72 pointer-events-none opacity-40">
         <LuxuryFlowerSVG className="w-full h-full" rotation={65} opacity={0.6} />

@@ -11,6 +11,10 @@ export const ProjectDetailModal = ({ project, onClose }) => {
   useEffect(() => {
     if (!project) return;
 
+    // Lock body scroll while modal is open
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
     // Esc key listener
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') handleClose();
@@ -45,6 +49,7 @@ export const ProjectDetailModal = ({ project, onClose }) => {
     }, modalRef);
 
     return () => {
+      document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKeyDown);
       ctx.revert();
     };
@@ -75,7 +80,7 @@ export const ProjectDetailModal = ({ project, onClose }) => {
   return (
     <div
       ref={modalRef}
-      className="fixed inset-0 z-50 overflow-y-auto flex flex-col justify-start"
+      className="fixed inset-0 z-50 overflow-y-auto overscroll-contain flex flex-col justify-start"
     >
       {/* Maroon Wipe Curtain */}
       <div
@@ -91,7 +96,7 @@ export const ProjectDetailModal = ({ project, onClose }) => {
       {/* Content Sheet */}
       <div
         ref={contentRef}
-        className="relative z-20 w-full min-h-screen max-w-5xl mx-auto px-6 md:px-12 py-12 flex flex-col justify-between"
+        className="relative z-20 w-full min-h-screen max-w-5xl mx-auto px-4 sm:px-6 md:px-12 py-6 sm:py-10 md:py-12 flex flex-col justify-between"
       >
         {/* Top Bar: Back Button & Close */}
         <div className="flex items-center justify-between pb-8 border-b border-[#D8B9A3]/15">
@@ -143,11 +148,11 @@ export const ProjectDetailModal = ({ project, onClose }) => {
         </div>
 
         {/* Large Screenshot Showcase */}
-        <div className="relative rounded-2xl overflow-hidden border border-[#D8B9A3]/20 shadow-2xl my-6 bg-[#160A0F]">
+        <div className="relative rounded-2xl overflow-hidden border border-[#D8B9A3]/20 shadow-2xl my-4 sm:my-6 bg-[#160A0F]">
           <img
             src={project.imageMockup}
             alt={project.title}
-            className="w-full max-h-[580px] object-cover"
+            className="w-full max-h-[300px] sm:max-h-[460px] md:max-h-[580px] object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#0B0709] via-transparent to-transparent opacity-40 pointer-events-none" />
         </div>

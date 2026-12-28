@@ -62,10 +62,10 @@ export const WhatIDo = () => {
     <section
       id="services"
       ref={sectionRef}
-      className="relative w-full py-28 px-6 md:px-14 lg:px-20 max-w-[1720px] mx-auto z-20"
+      className="relative w-full py-16 sm:py-24 md:py-28 px-4 sm:px-6 md:px-14 lg:px-20 max-w-[1720px] mx-auto z-20"
     >
       {/* Header */}
-      <div className="services-header border-b border-[#D8B9A3]/15 pb-8 mb-16 flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div className="services-header border-b border-[#D8B9A3]/15 pb-6 sm:pb-8 mb-10 sm:mb-14 md:mb-16 flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <span className="text-xs uppercase tracking-super-wide text-[#C75D74] font-medium block mb-2">
             Capabilities &amp; Specializations

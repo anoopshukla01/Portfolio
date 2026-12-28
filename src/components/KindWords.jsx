@@ -54,13 +54,13 @@ export const KindWords = () => {
     <section
       id="testimonials"
       ref={sectionRef}
-      className="relative w-full py-28 px-6 md:px-14 lg:px-20 max-w-[1720px] mx-auto z-20"
+      className="relative w-full py-16 sm:py-24 md:py-28 px-4 sm:px-6 md:px-14 lg:px-20 max-w-[1720px] mx-auto z-20"
     >
       {/* Background Soft Glow */}
-      <div className="absolute top-1/2 left-1/4 -translate-y-1/2 w-[550px] h-[550px] bg-radial from-[#6B1428]/15 via-transparent to-transparent blur-3xl pointer-events-none" />
+      <div className="absolute top-1/2 left-1/4 -translate-y-1/2 w-[300px] h-[300px] md:w-[550px] md:h-[550px] bg-radial from-[#6B1428]/15 via-transparent to-transparent blur-3xl pointer-events-none" />
 
       {/* Header */}
-      <div className="testimonials-header border-b border-[#D8B9A3]/15 pb-8 mb-16 flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div className="testimonials-header border-b border-[#D8B9A3]/15 pb-6 sm:pb-8 mb-10 sm:mb-14 md:mb-16 flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <span className="text-xs uppercase tracking-super-wide text-[#C75D74] font-medium block mb-2">
             Client Feedback &amp; Endorsements

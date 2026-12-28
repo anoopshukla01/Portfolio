@@ -86,15 +86,15 @@ export const MyProcess = () => {
     <section
       id="process"
       ref={sectionRef}
-      className="relative w-full py-28 px-6 md:px-14 lg:px-20 max-w-[1720px] mx-auto z-20"
+      className="relative w-full py-16 sm:py-24 md:py-28 px-4 sm:px-6 md:px-14 lg:px-20 max-w-[1720px] mx-auto z-20"
     >
       {/* Background Flower Decoration Bleeding Off Side */}
-      <div className="absolute -top-24 -left-36 w-80 h-80 pointer-events-none opacity-40">
+      <div className="absolute -top-24 -left-36 w-64 h-64 sm:w-80 sm:h-80 pointer-events-none opacity-40">
         <LuxuryFlowerSVG className="w-full h-full" rotation={-50} opacity={0.6} />
       </div>
 
       {/* Section Header */}
-      <div className="process-header border-b border-[#D8B9A3]/15 pb-8 mb-16">
+      <div className="process-header border-b border-[#D8B9A3]/15 pb-6 sm:pb-8 mb-10 sm:mb-14 md:mb-16">
         <span className="text-xs uppercase tracking-super-wide text-[#C75D74] font-medium block mb-2">
           Methodology &amp; Workflow
         </span>
@@ -106,12 +106,12 @@ export const MyProcess = () => {
       {/* Grid: Circular Flower Emblem + Numbered Process Steps */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
         {/* Left Side: Circular Outline containing a flower & thoughtful process quote */}
-        <div className="lg:col-span-5 flex flex-col items-center justify-center p-8 sm:p-12 editorial-panel rounded-3xl relative overflow-hidden group">
+        <div className="lg:col-span-5 flex flex-col items-center justify-center p-6 sm:p-12 editorial-panel rounded-3xl relative overflow-hidden group">
           {/* Ambient center glow */}
           <div className="absolute inset-0 bg-radial from-[#6B1428]/25 via-transparent to-transparent pointer-events-none" />
 
           {/* Large Circular Outline */}
-          <div className="relative w-64 h-64 sm:w-80 sm:h-80 flex items-center justify-center my-6">
+          <div className="relative w-56 h-56 sm:w-80 sm:h-80 flex items-center justify-center my-4 sm:my-6">
             {/* Outer dotted/fine ring */}
             <div className="absolute inset-0 rounded-full border border-dashed border-[#D8B9A3]/25 animate-spin-very-slow" />
             
@@ -138,7 +138,7 @@ export const MyProcess = () => {
             </svg>
 
             {/* Centered Luxury Flower */}
-            <div className="relative z-10 w-36 h-36 sm:w-44 sm:h-44 transition-transform duration-700 group-hover:scale-110">
+            <div className="relative z-10 w-28 h-28 sm:w-44 sm:h-44 transition-transform duration-700 group-hover:scale-110">
               <LuxuryFlowerSVG className="w-full h-full" rotation={15} opacity={0.95} />
             </div>
           </div>

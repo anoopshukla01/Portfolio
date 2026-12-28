@@ -47,10 +47,10 @@ export const ContactCTA = () => {
     <section
       id="contact"
       ref={sectionRef}
-      className="relative w-full py-28 px-6 md:px-14 lg:px-20 max-w-[1720px] mx-auto z-20"
+      className="relative w-full py-16 sm:py-24 md:py-28 px-4 sm:px-6 md:px-14 lg:px-20 max-w-[1720px] mx-auto z-20 overflow-x-hidden"
     >
       {/* Background Soft Glow */}
-      <div className="absolute top-1/2 right-1/3 -translate-y-1/2 w-[650px] h-[650px] bg-radial from-[#6B1428]/25 via-transparent to-transparent blur-3xl pointer-events-none" />
+      <div className="absolute top-1/2 right-1/3 -translate-y-1/2 w-[320px] h-[320px] md:w-[650px] md:h-[650px] bg-radial from-[#6B1428]/25 via-transparent to-transparent blur-3xl pointer-events-none" />
 
       {/* Main Grid: Info & CTA on Left, B&W Portrait on Right */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
@@ -62,9 +62,9 @@ export const ContactCTA = () => {
               <span>Currently open for new projects</span>
             </div>
 
-            <h2 className="font-display-hero text-4xl sm:text-6xl md:text-7xl text-[#FAF6F2] leading-tight">
+            <h2 className="font-display-hero text-3xl sm:text-6xl md:text-7xl text-[#FAF6F2] leading-tight">
               LET&apos;S CREATE SOMETHING{' '}
-              <span className="font-script-luxury text-5xl sm:text-7xl md:text-8xl text-[#C75D74] lowercase tracking-normal block sm:inline">
+              <span className="font-script-luxury text-4xl sm:text-7xl md:text-8xl text-[#C75D74] lowercase tracking-normal block sm:inline">
                 Amazing
               </span>
             </h2>
@@ -115,7 +115,7 @@ export const ContactCTA = () => {
                 <div className="w-9 h-9 rounded-lg bg-[#1E0B13] border border-[#D8B9A3]/15 flex items-center justify-center text-[#C75D74] group-hover:bg-[#8A1F37] group-hover:text-white transition-colors">
                   <Mail className="w-4 h-4" />
                 </div>
-                <span>{portfolioData.profile.email}</span>
+                <span className="break-all sm:break-normal">{portfolioData.profile.email}</span>
               </div>
               <ArrowUpRight className="w-4 h-4 text-[#D8B9A3]/40 group-hover:text-[#FAF6F2] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
             </a>
@@ -208,13 +208,13 @@ export const ContactCTA = () => {
             </div>
 
             {/* Overlapping Flower Decor on Corner */}
-            <div className="absolute -bottom-10 -right-10 w-44 h-44 sm:w-56 sm:h-56 pointer-events-none z-20 transition-transform duration-500 group-hover:rotate-12 group-hover:scale-105">
+            <div className="absolute -bottom-6 -right-4 sm:-bottom-10 sm:-right-10 w-32 h-32 sm:w-56 sm:h-56 pointer-events-none z-20 transition-transform duration-500 group-hover:rotate-12 group-hover:scale-105">
               <LuxuryFlowerSVG className="w-full h-full" rotation={45} opacity={0.95} />
             </div>
 
             {/* Small Floating Petal on Top-Left */}
-            <div className="absolute -top-6 -left-6 pointer-events-none z-20">
-              <PetalDrop className="w-14 h-14 opacity-75 animate-float-slow" rotation={-20} />
+            <div className="absolute -top-4 -left-3 sm:-top-6 sm:-left-6 pointer-events-none z-20">
+              <PetalDrop className="w-10 h-10 sm:w-14 sm:h-14 opacity-75 animate-float-slow" rotation={-20} />
             </div>
           </div>
         </div>

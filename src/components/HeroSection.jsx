@@ -79,7 +79,7 @@ export const HeroSection = () => {
     <section
       ref={heroRef}
       id="hero"
-      className="relative z-10 w-full h-screen min-h-[640px] max-h-screen overflow-hidden flex flex-col justify-between px-6 md:px-14 lg:px-20 py-4 md:py-6 max-w-[1720px] mx-auto select-none"
+      className="relative z-10 w-full min-h-[100dvh] md:h-screen md:max-h-screen overflow-x-hidden md:overflow-hidden flex flex-col justify-between gap-5 md:gap-0 px-4 sm:px-6 md:px-14 lg:px-20 py-4 md:py-6 max-w-[1720px] mx-auto select-none"
     >
       {/* 
         LAYER ORDER:
@@ -134,7 +134,7 @@ export const HeroSection = () => {
           className="hero-reveal relative z-10 w-full flex items-center justify-center will-change-transform pointer-events-none select-none text-center"
         >
           <h1
-            className="font-display-hero text-[17vw] md:text-[18.2vw] font-black tracking-[-0.04em] text-white leading-[0.74] drop-shadow-[0_4px_35px_rgba(0,0,0,0.65)]"
+            className="font-display-hero text-[14.5vw] sm:text-[16.5vw] md:text-[18.2vw] font-black tracking-[-0.04em] text-white leading-[0.76] drop-shadow-[0_4px_35px_rgba(0,0,0,0.65)]"
             style={{
               textShadow: '0 8px 30px rgba(0,0,0,0.7), 0 2px 4px rgba(0,0,0,0.5)',
             }}
@@ -160,7 +160,7 @@ export const HeroSection = () => {
               <span className="w-5 h-[1.5px] bg-[#FF4A6E]" />
               <span>Vision &amp; Craft</span>
             </p>
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-light text-white leading-snug tracking-wide drop-shadow-md">
+            <h2 className="text-xl sm:text-3xl md:text-4xl font-light text-white leading-snug tracking-wide drop-shadow-md">
               I BUILD &amp; DESIGN DIGITAL EXPERIENCES THAT INSPIRE &amp; CONNECT
             </h2>
           </div>
@@ -208,9 +208,9 @@ export const HeroSection = () => {
       </div>
 
       {/* Layer 20: Bottom Scroll Cue (Pure White, perfectly visible within viewport) */}
-      <footer className="hero-reveal relative z-20 w-full flex items-center justify-between text-[11px] uppercase tracking-super-wide text-white/90 pt-3 border-t border-white/15">
+      <footer className="hero-reveal relative z-20 w-full flex items-center justify-between gap-2 text-[10px] sm:text-[11px] uppercase tracking-wider sm:tracking-super-wide text-white/90 pt-3 border-t border-white/15">
         <div className="drop-shadow-sm font-medium">
-          Scroll to explore entire portfolio experience
+          Scroll to explore portfolio
         </div>
         <div className="flex items-center gap-1.5 text-[#FF4A6E] font-semibold animate-bounce drop-shadow-sm">
           <span>Scroll</span>

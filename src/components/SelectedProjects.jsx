@@ -73,8 +73,9 @@ export const SelectedProjects = ({ onOpenProject }) => {
     return () => ctx.revert();
   }, []);
 
-  // 3D card tilt & spotlight effect on mouse move
+  // 3D card tilt & spotlight effect on mouse move (desktop pointer only)
   const handleMouseMove = (e, index) => {
+    if (window.matchMedia('(pointer: coarse)').matches) return;
     const card = cardsRef.current[index];
     if (!card) return;
 
@@ -103,13 +104,13 @@ export const SelectedProjects = ({ onOpenProject }) => {
     <section
       id="projects"
       ref={sectionRef}
-      className="relative w-full py-28 px-6 md:px-14 lg:px-20 max-w-[1720px] mx-auto z-20"
+      className="relative w-full py-16 sm:py-24 md:py-28 px-4 sm:px-6 md:px-14 lg:px-20 max-w-[1720px] mx-auto z-20"
     >
       {/* Background Soft Glow */}
-      <div className="absolute top-1/2 left-1/3 -translate-y-1/2 w-[600px] h-[600px] bg-radial from-[#6B1428]/15 via-transparent to-transparent blur-3xl pointer-events-none" />
+      <div className="absolute top-1/2 left-1/3 -translate-y-1/2 w-[300px] h-[300px] md:w-[600px] md:h-[600px] bg-radial from-[#6B1428]/15 via-transparent to-transparent blur-3xl pointer-events-none" />
 
       {/* Section Header */}
-      <div className="projects-header flex flex-col md:flex-row md:items-end justify-between border-b border-[#D8B9A3]/15 pb-8 mb-16 gap-6">
+      <div className="projects-header flex flex-col md:flex-row md:items-end justify-between border-b border-[#D8B9A3]/15 pb-6 sm:pb-8 mb-10 sm:mb-14 md:mb-16 gap-4 sm:gap-6">
         <div>
           <span className="text-xs uppercase tracking-super-wide text-[#C75D74] font-medium block mb-2">
             Selected Works (01 — 03)
@@ -176,8 +177,8 @@ export const SelectedProjects = ({ onOpenProject }) => {
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#0E0608] via-transparent to-transparent opacity-60" />
 
-              {/* Hover Badge */}
-              <div className="absolute bottom-3 right-3 opacity-0 group-hover:opacity-100 transition-all duration-300 transform translate-y-2 group-hover:translate-y-0">
+              {/* Hover / Mobile Tap Badge */}
+              <div className="absolute bottom-3 right-3 opacity-90 md:opacity-0 md:group-hover:opacity-100 transition-all duration-300 md:transform md:translate-y-2 md:group-hover:translate-y-0">
                 <span className="px-3 py-1 rounded-full bg-[#8A1F37] text-white text-[11px] uppercase tracking-wider font-medium flex items-center gap-1 shadow-lg">
                   <span>Explore Case</span>
                   <ArrowUpRight className="w-3 h-3" />
