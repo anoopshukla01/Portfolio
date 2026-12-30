@@ -11,10 +11,10 @@ export const ForegroundSubjectCanvas = () => {
   const glRef = useRef(null);
   const programRef = useRef(null);
   const textureRef = useRef(null);
-  const offscreenCanvasRef = useRef(null);
-  const offscreenCtxRef = useRef(null);
+  const uniformLocsRef = useRef({ imgRatio: null, canvasRatio: null });
+  const contextLostRef = useRef(false);
 
-  // Initialize WebGL context and shaders
+  // Initialize WebGL context and shaders (uploads ImageBitmap directly to GPU — zero ReadPixels stall)
   const initWebGL = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -23,17 +23,13 @@ export const ForegroundSubjectCanvas = () => {
       alpha: true,
       premultipliedAlpha: false,
       antialias: true,
+      powerPreference: 'high-performance',
     });
     if (!gl) {
       console.warn('WebGL not supported for foreground subject canvas');
       return;
     }
     glRef.current = gl;
-
-    // Create offscreen 2D canvas for pixel-perfect identical drawImage
-    const offscreen = document.createElement('canvas');
-    offscreenCanvasRef.current = offscreen;
-    offscreenCtxRef.current = offscreen.getContext('2d', { alpha: false });
 
     const vsSource = `
       attribute vec2 a_position;
@@ -48,6 +44,8 @@ export const ForegroundSubjectCanvas = () => {
     const fsSource = `
       precision mediump float;
       uniform sampler2D u_image;
+      uniform float u_imgRatio;
+      uniform float u_canvasRatio;
       varying vec2 v_texCoord;
 
       float smoothstepVal(float edge0, float edge1, float x) {
@@ -56,24 +54,30 @@ export const ForegroundSubjectCanvas = () => {
       }
 
       void main() {
-        // Texture from offscreen canvas (WebGL Y inversion)
-        vec4 color = texture2D(u_image, vec2(v_texCoord.x, 1.0 - v_texCoord.y));
-        
+        // Exact aspect-ratio cover math on GPU (matches BackgroundVideoCanvas)
+        vec2 uv = vec2(v_texCoord.x, 1.0 - v_texCoord.y);
+        if (u_canvasRatio > u_imgRatio) {
+          float scaleY = u_imgRatio / u_canvasRatio;
+          uv.y = (uv.y - 0.5) * scaleY + 0.5;
+        } else {
+          float scaleX = u_canvasRatio / u_imgRatio;
+          uv.x = (uv.x - 0.5) * scaleX + 0.5;
+        }
+
+        vec4 color = texture2D(u_image, uv);
+
         float r = color.r;
         float g = color.g;
         float b = color.b;
         float diff = g - b;
 
         // Accurate studio yellow background key
-        // Studio yellow: R > 0.70, G > 0.55, B < 0.38, and (G - B) > 0.32
-        // Never keys out skin, hair, sunglasses or clothing
         float yellowScore = smoothstepVal(0.68, 0.80, r) *
                             smoothstepVal(0.52, 0.65, g) *
                             (1.0 - smoothstepVal(0.35, 0.48, b)) *
                             smoothstepVal(0.32, 0.45, diff);
 
         float alpha = 1.0 - yellowScore;
-
         gl_FragColor = vec4(color.rgb, color.a * alpha);
       }
     `;
@@ -92,6 +96,7 @@ export const ForegroundSubjectCanvas = () => {
 
     const vertexShader = createShader(gl.VERTEX_SHADER, vsSource);
     const fragmentShader = createShader(gl.FRAGMENT_SHADER, fsSource);
+    if (!vertexShader || !fragmentShader) return;
 
     const program = gl.createProgram();
     gl.attachShader(program, vertexShader);
@@ -104,7 +109,6 @@ export const ForegroundSubjectCanvas = () => {
     }
     programRef.current = program;
 
-    // Standard full-screen quad [-1, 1]
     const positionBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
     gl.bufferData(
@@ -143,6 +147,11 @@ export const ForegroundSubjectCanvas = () => {
     gl.enableVertexAttribArray(aTexCoordLoc);
     gl.vertexAttribPointer(aTexCoordLoc, 2, gl.FLOAT, false, 0, 0);
 
+    uniformLocsRef.current = {
+      imgRatio: gl.getUniformLocation(program, 'u_imgRatio'),
+      canvasRatio: gl.getUniformLocation(program, 'u_canvasRatio'),
+    };
+
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -155,57 +164,31 @@ export const ForegroundSubjectCanvas = () => {
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   }, []);
 
-  // Synchronous render using EXACT SAME drawImage math as BackgroundVideoCanvas
+  // Direct GPU upload of ImageBitmap/HTMLImageElement (no offscreen 2D canvas, no ReadPixels)
   const renderFrame = useCallback((frameObj) => {
     const gl = glRef.current;
     const canvas = canvasRef.current;
     const program = programRef.current;
-    const offscreen = offscreenCanvasRef.current;
-    const offscreenCtx = offscreenCtxRef.current;
 
-    if (!gl || !canvas || !program || !frameObj || !offscreen || !offscreenCtx) return;
+    if (!gl || !canvas || !program || !frameObj || contextLostRef.current) return;
 
     const canvasWidth = canvas.width;
     const canvasHeight = canvas.height;
-
-    // Keep offscreen canvas dimensions aligned with WebGL canvas
-    if (offscreen.width !== canvasWidth || offscreen.height !== canvasHeight) {
-      offscreen.width = canvasWidth;
-      offscreen.height = canvasHeight;
-    }
-
-    // Exact same aspect-ratio cover math as BackgroundVideoCanvas
     const imgWidth = frameObj.width;
     const imgHeight = frameObj.height;
-    const imgRatio = imgWidth / imgHeight;
-    const canvasRatio = canvasWidth / canvasHeight;
 
-    let renderWidth, renderHeight, offsetX, offsetY;
+    if (!canvasWidth || !canvasHeight || !imgWidth || !imgHeight) return;
 
-    if (canvasRatio > imgRatio) {
-      renderWidth = canvasWidth;
-      renderHeight = canvasWidth / imgRatio;
-      offsetX = 0;
-      offsetY = (canvasHeight - renderHeight) / 2;
-    } else {
-      renderWidth = canvasHeight * imgRatio;
-      renderHeight = canvasHeight;
-      offsetX = (canvasWidth - renderWidth) / 2;
-      offsetY = 0;
-    }
-
-    // Draw identical pixel buffer on offscreen 2D canvas
-    offscreenCtx.drawImage(frameObj, offsetX, offsetY, renderWidth, renderHeight);
-
-    // Upload to WebGL and execute chroma-key shader
     gl.viewport(0, 0, canvasWidth, canvasHeight);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
 
     gl.useProgram(program);
+    gl.uniform1f(uniformLocsRef.current.imgRatio, imgWidth / imgHeight);
+    gl.uniform1f(uniformLocsRef.current.canvasRatio, canvasWidth / canvasHeight);
 
     gl.bindTexture(gl.TEXTURE_2D, textureRef.current);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, offscreen);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, frameObj);
 
     gl.drawArrays(gl.TRIANGLES, 0, 6);
   }, []);
@@ -215,9 +198,10 @@ export const ForegroundSubjectCanvas = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = window.innerWidth * dpr;
-    canvas.height = window.innerHeight * dpr;
+    const isMobile = window.matchMedia('(max-width: 768px)').matches;
+    const dpr = isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+    canvas.width = Math.max(1, Math.floor(window.innerWidth * dpr));
+    canvas.height = Math.max(1, Math.floor(window.innerHeight * dpr));
 
     if (frameStore.currentFrame) {
       renderFrame(frameStore.currentFrame);
@@ -225,18 +209,32 @@ export const ForegroundSubjectCanvas = () => {
   }, [renderFrame]);
 
   useEffect(() => {
+    const canvas = canvasRef.current;
     initWebGL();
     handleResize();
+
+    const onContextLost = (e) => {
+      e.preventDefault();
+      contextLostRef.current = true;
+    };
+    const onContextRestored = () => {
+      contextLostRef.current = false;
+      initWebGL();
+      handleResize();
+    };
+
+    if (canvas) {
+      canvas.addEventListener('webglcontextlost', onContextLost);
+      canvas.addEventListener('webglcontextrestored', onContextRestored);
+    }
 
     window.addEventListener('resize', handleResize);
     window.addEventListener('orientationchange', handleResize);
 
-    // Subscribe to frame updates
     const unsubscribe = frameStore.subscribe((frameObj) => {
       renderFrame(frameObj);
     });
 
-    // Fade out foreground canvas when scrolling past Hero section
     const st = ScrollTrigger.create({
       trigger: '#hero',
       start: 'top top',
@@ -250,6 +248,10 @@ export const ForegroundSubjectCanvas = () => {
     });
 
     return () => {
+      if (canvas) {
+        canvas.removeEventListener('webglcontextlost', onContextLost);
+        canvas.removeEventListener('webglcontextrestored', onContextRestored);
+      }
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('orientationchange', handleResize);
       unsubscribe();

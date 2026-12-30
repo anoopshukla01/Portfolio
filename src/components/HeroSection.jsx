@@ -79,7 +79,7 @@ export const HeroSection = () => {
     <section
       ref={heroRef}
       id="hero"
-      className="relative z-10 w-full min-h-[100dvh] md:h-screen md:max-h-screen overflow-x-hidden md:overflow-hidden flex flex-col justify-between gap-5 md:gap-0 px-4 sm:px-6 md:px-14 lg:px-20 py-4 md:py-6 max-w-[1720px] mx-auto select-none"
+      className="relative z-10 w-full min-h-[100dvh] md:h-screen md:max-h-screen overflow-x-clip md:overflow-hidden flex flex-col justify-between gap-5 md:gap-0 px-4 sm:px-6 md:px-14 lg:px-20 py-4 md:py-6 max-w-[1720px] mx-auto select-none"
     >
       {/* 
         LAYER ORDER:

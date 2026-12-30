@@ -31,4 +31,4 @@ class FrameStore {
   }
 }
 
-export const frameStore = new FrameStore();
+export const frameStore = new FrameStore(); 

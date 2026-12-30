@@ -10,16 +10,26 @@ const TOTAL_FRAMES = 239;
 export const BackgroundVideoCanvas = () => {
   const canvasRef = useRef(null);
   const [loadProgress, setLoadProgress] = useState(0);
-  const [isLoaded, setIsLoaded] = useState(false);
 
-  // Cached frame images / ImageBitmaps
+  // Bounded decoded ImageBitmap cache + compressed Blob cache to prevent mobile OOM crashes
+  const blobsCache = useRef(new Map());
   const framesCache = useRef(new Map());
-  const activeSetRef = useRef('desktop');
+  const pendingDecodes = useRef(new Set());
+
+  const [mode, setMode] = useState(() => {
+    if (typeof window === 'undefined') return 'desktop';
+    return window.matchMedia(
+      '(max-width: 768px), (orientation: portrait) and (max-width: 1024px)'
+    ).matches
+      ? 'mobile'
+      : 'desktop';
+  });
+
+  const activeSetRef = useRef(mode);
   const currentFrameIndex = useRef(0);
   const targetFrameIndex = useRef(0);
   const lastDrawnIndex = useRef(-1);
 
-  // Detect Mobile / Portrait mode
   const checkMode = useCallback(() => {
     const isPortraitOrNarrow = window.matchMedia(
       '(max-width: 768px), (orientation: portrait) and (max-width: 1024px)'
@@ -27,10 +37,55 @@ export const BackgroundVideoCanvas = () => {
     return isPortraitOrNarrow ? 'mobile' : 'desktop';
   }, []);
 
-  const getFrameUrl = (set, index) => {
+  const getFrameUrl = (set, index, ext = 'webp') => {
     const frameNum = String(index + 1).padStart(4, '0');
-    return `/frames/${set}/frame_${frameNum}.webp`;
+    return `/frames/${set}/frame_${frameNum}.${ext}`;
   };
+
+  // Decode a Blob into an ImageBitmap (or HTMLImageElement fallback)
+  const decodeBlob = useCallback(async (blob) => {
+    if ('createImageBitmap' in window) {
+      return createImageBitmap(blob);
+    }
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        resolve(img);
+      };
+      img.onerror = (err) => {
+        URL.revokeObjectURL(url);
+        reject(err);
+      };
+      img.src = url;
+    });
+  }, []);
+
+  // Evict farthest decoded ImageBitmap when cache exceeds limit
+  const setDecodedFrame = useCallback((cacheKey, imageSource, set) => {
+    const maxBitmaps = set === 'mobile' ? 24 : 60;
+    const cache = framesCache.current;
+
+    if (cache.has(cacheKey)) {
+      cache.delete(cacheKey);
+    }
+    cache.set(cacheKey, imageSource);
+
+    if (cache.size > maxBitmaps) {
+      // Evict oldest / farthest entry
+      const firstKey = cache.keys().next().value;
+      const evicted = cache.get(firstKey);
+      cache.delete(firstKey);
+      if (evicted && typeof evicted.close === 'function') {
+        try {
+          evicted.close();
+        } catch {
+          // ignore if already closed
+        }
+      }
+    }
+  }, []);
 
   // Canvas drawing with aspect-ratio cover logic
   const drawFrame = useCallback((frameObj) => {
@@ -45,7 +100,8 @@ export const BackgroundVideoCanvas = () => {
     const canvasWidth = canvas.width;
     const canvasHeight = canvas.height;
 
-    // Cover math: preserve aspect ratio, fill canvas, center crop
+    if (!imgWidth || !imgHeight || !canvasWidth || !canvasHeight) return;
+
     const imgRatio = imgWidth / imgHeight;
     const canvasRatio = canvasWidth / canvasHeight;
 
@@ -66,68 +122,81 @@ export const BackgroundVideoCanvas = () => {
     ctx.drawImage(frameObj, offsetX, offsetY, renderWidth, renderHeight);
   }, []);
 
-  // Load a single frame with createImageBitmap for 60fps performance
-  const loadSingleFrame = useCallback(async (set, index) => {
-    const cacheKey = `${set}_${index}`;
-    if (framesCache.current.has(cacheKey)) {
-      return framesCache.current.get(cacheKey);
-    }
-
-    const url = getFrameUrl(set, index);
-
-    try {
-      const response = await fetch(url);
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const blob = await response.blob();
-
-      let imageSource;
-      if ('createImageBitmap' in window) {
-        imageSource = await createImageBitmap(blob);
-      } else {
-        imageSource = await new Promise((resolve, reject) => {
-          const img = new Image();
-          img.onload = () => resolve(img);
-          img.onerror = reject;
-          img.src = URL.createObjectURL(blob);
-        });
+  // Fetch + cache Blob, and decode into bounded ImageBitmap cache
+  const loadSingleFrame = useCallback(
+    async (set, index, decodeImmediately = true) => {
+      const cacheKey = `${set}_${index}`;
+      if (framesCache.current.has(cacheKey)) {
+        return framesCache.current.get(cacheKey);
       }
 
-      framesCache.current.set(cacheKey, imageSource);
-      return imageSource;
-    } catch (err) {
-      // Fallback to JPG
+      let blob = blobsCache.current.get(cacheKey);
+      if (!blob) {
+        try {
+          const response = await fetch(getFrameUrl(set, index, 'webp'));
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          blob = await response.blob();
+          blobsCache.current.set(cacheKey, blob);
+        } catch {
+          try {
+            const response = await fetch(getFrameUrl(set, index, 'jpg'));
+            if (!response.ok) return null;
+            blob = await response.blob();
+            blobsCache.current.set(cacheKey, blob);
+          } catch {
+            return null;
+          }
+        }
+      }
+
+      if (!decodeImmediately) return null;
+
       try {
-        const frameNum = String(index + 1).padStart(4, '0');
-        const fallbackUrl = `/frames/${set}/frame_${frameNum}.jpg`;
-        const response = await fetch(fallbackUrl);
-        const blob = await response.blob();
-        const imageSource = 'createImageBitmap' in window
-          ? await createImageBitmap(blob)
-          : await new Promise((res, rej) => {
-              const img = new Image();
-              img.onload = () => res(img);
-              img.onerror = rej;
-              img.src = URL.createObjectURL(blob);
-            });
-        framesCache.current.set(cacheKey, imageSource);
+        const imageSource = await decodeBlob(blob);
+        setDecodedFrame(cacheKey, imageSource, set);
         return imageSource;
-      } catch (e) {
+      } catch {
         return null;
       }
-    }
-  }, []);
+    },
+    [decodeBlob, setDecodedFrame]
+  );
+
+  // Decode a cached Blob on demand without blocking the render loop
+  const ensureDecoded = useCallback(
+    (set, index) => {
+      const cacheKey = `${set}_${index}`;
+      if (framesCache.current.has(cacheKey) || pendingDecodes.current.has(cacheKey)) {
+        return;
+      }
+      const blob = blobsCache.current.get(cacheKey);
+      if (!blob) return;
+
+      pendingDecodes.current.add(cacheKey);
+      decodeBlob(blob)
+        .then((imageSource) => {
+          setDecodedFrame(cacheKey, imageSource, set);
+        })
+        .catch(() => {})
+        .finally(() => {
+          pendingDecodes.current.delete(cacheKey);
+        });
+    },
+    [decodeBlob, setDecodedFrame]
+  );
 
   // Resize canvas strictly to viewport pixel dimensions
   const handleResizeCanvas = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const isMobile = window.matchMedia('(max-width: 768px)').matches;
+    const dpr = isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
     const w = window.innerWidth;
     const h = window.innerHeight;
 
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
+    canvas.width = Math.max(1, Math.floor(w * dpr));
+    canvas.height = Math.max(1, Math.floor(h * dpr));
 
     const set = activeSetRef.current;
     const key = `${set}_${currentFrameIndex.current}`;
@@ -138,15 +207,20 @@ export const BackgroundVideoCanvas = () => {
     }
   }, [drawFrame]);
 
-  // Main preload logic
+  // Main preload logic (re-runs cleanly if viewport switches between mobile & desktop)
   useEffect(() => {
     let isCancelled = false;
-    const mode = checkMode();
     activeSetRef.current = mode;
 
+    const stride = mode === 'mobile' ? 3 : 1;
+    const indices = [];
+    for (let i = 0; i < TOTAL_FRAMES; i += stride) {
+      indices.push(i);
+    }
+
     const loadSequence = async () => {
-      // 1. Immediately load frame 0
-      const firstFrame = await loadSingleFrame(mode, 0);
+      // 1. Immediately load & decode frame 0
+      const firstFrame = await loadSingleFrame(mode, 0, true);
       if (isCancelled) return;
 
       if (firstFrame) {
@@ -155,43 +229,34 @@ export const BackgroundVideoCanvas = () => {
         frameStore.setFrame(firstFrame, 0, mode);
       }
 
-      // 2. High priority: First 25 frames
-      const PRIORITY_COUNT = 25;
+      // 2. High priority: first ~15 frames decoded immediately
+      const priorityIndices = indices.slice(1, 16);
       let loadedCount = 1;
 
-      const priorityPromises = [];
-      for (let i = 1; i < PRIORITY_COUNT; i++) {
-        if (mode === 'mobile' && i % 2 !== 0) continue;
-        priorityPromises.push(
-          loadSingleFrame(mode, i).then(() => {
+      await Promise.all(
+        priorityIndices.map((idx) =>
+          loadSingleFrame(mode, idx, true).then(() => {
             if (!isCancelled) {
               loadedCount++;
-              setLoadProgress(Math.round((loadedCount / TOTAL_FRAMES) * 100));
+              setLoadProgress(Math.round((loadedCount / indices.length) * 100));
             }
           })
-        );
-      }
-      await Promise.all(priorityPromises);
+        )
+      );
       if (isCancelled) return;
 
-      setIsLoaded(true);
+      // 3. Background queue: fetch remaining frames as compressed Blobs (decoded on demand)
+      const remainingIndices = indices.slice(16);
+      const CHUNK_SIZE = mode === 'mobile' ? 8 : 12;
 
-      // 3. Background queue: Remaining frames in chunks of 15
-      const remainingIndices = [];
-      for (let i = PRIORITY_COUNT; i < TOTAL_FRAMES; i++) {
-        if (mode === 'mobile' && i % 2 !== 0) continue;
-        remainingIndices.push(i);
-      }
-
-      const CHUNK_SIZE = 12;
       for (let i = 0; i < remainingIndices.length; i += CHUNK_SIZE) {
         if (isCancelled) break;
         const chunk = remainingIndices.slice(i, i + CHUNK_SIZE);
-        await Promise.all(chunk.map((idx) => loadSingleFrame(mode, idx)));
-        loadedCount += chunk.length;
-        setLoadProgress(
-          Math.min(100, Math.round((loadedCount / (mode === 'mobile' ? 120 : TOTAL_FRAMES)) * 100))
-        );
+        await Promise.all(chunk.map((idx) => loadSingleFrame(mode, idx, false)));
+        if (!isCancelled) {
+          loadedCount += chunk.length;
+          setLoadProgress(Math.min(100, Math.round((loadedCount / indices.length) * 100)));
+        }
       }
     };
 
@@ -200,7 +265,7 @@ export const BackgroundVideoCanvas = () => {
     return () => {
       isCancelled = true;
     };
-  }, [checkMode, loadSingleFrame, drawFrame]);
+  }, [mode, loadSingleFrame, drawFrame]);
 
   // Handle Resize and Orientation Change
   useEffect(() => {
@@ -210,17 +275,11 @@ export const BackgroundVideoCanvas = () => {
       resizeTimer = setTimeout(() => {
         const newMode = checkMode();
         if (newMode !== activeSetRef.current) {
-          activeSetRef.current = newMode;
-          loadSingleFrame(newMode, currentFrameIndex.current).then((frame) => {
-            if (frame) {
-              drawFrame(frame);
-              frameStore.setFrame(frame, currentFrameIndex.current, newMode);
-            }
-          });
+          setMode(newMode);
         }
         handleResizeCanvas();
         ScrollTrigger.refresh();
-      }, 100);
+      }, 150);
     };
 
     window.addEventListener('resize', onResize);
@@ -231,7 +290,7 @@ export const BackgroundVideoCanvas = () => {
       window.removeEventListener('resize', onResize);
       window.removeEventListener('orientationchange', onResize);
     };
-  }, [checkMode, handleResizeCanvas, loadSingleFrame, drawFrame]);
+  }, [checkMode, handleResizeCanvas]);
 
   // Initial canvas sizing
   useEffect(() => {
@@ -240,14 +299,32 @@ export const BackgroundVideoCanvas = () => {
     return () => clearTimeout(t);
   }, [handleResizeCanvas]);
 
-  // Smooth Render Loop (Lerp between target and current frame index)
+  // Smooth Render Loop (Lerp + on-demand decode from Blob cache)
   useEffect(() => {
     let rafId;
+
+    const findNearestDecoded = (set, targetIdx, stride) => {
+      const snapped = Math.round(targetIdx / stride) * stride;
+      if (framesCache.current.has(`${set}_${snapped}`)) {
+        return { idx: snapped, frame: framesCache.current.get(`${set}_${snapped}`) };
+      }
+      // Search outward for nearest already-decoded frame so scrolling never stalls
+      for (let offset = stride; offset <= 30; offset += stride) {
+        const prev = snapped - offset;
+        if (prev >= 0 && framesCache.current.has(`${set}_${prev}`)) {
+          return { idx: prev, frame: framesCache.current.get(`${set}_${prev}`) };
+        }
+        const next = snapped + offset;
+        if (next < TOTAL_FRAMES && framesCache.current.has(`${set}_${next}`)) {
+          return { idx: next, frame: framesCache.current.get(`${set}_${next}`) };
+        }
+      }
+      return null;
+    };
 
     const renderLoop = () => {
       const diff = targetFrameIndex.current - currentFrameIndex.current;
       if (Math.abs(diff) > 0.05) {
-        // Fast, stable lerp response
         currentFrameIndex.current += diff * 0.24;
       } else {
         currentFrameIndex.current = targetFrameIndex.current;
@@ -255,20 +332,31 @@ export const BackgroundVideoCanvas = () => {
 
       const activeIndex = Math.round(currentFrameIndex.current);
       const clampedIndex = Math.max(0, Math.min(TOTAL_FRAMES - 1, activeIndex));
+      const set = activeSetRef.current;
+      const stride = set === 'mobile' ? 3 : 1;
+      const snappedIndex = Math.min(TOTAL_FRAMES - 1, Math.round(clampedIndex / stride) * stride);
 
-      if (clampedIndex !== lastDrawnIndex.current) {
-        const set = activeSetRef.current;
-        let frameObj = framesCache.current.get(`${set}_${clampedIndex}`);
-
-        if (!frameObj && set === 'mobile') {
-          const nearestEven = clampedIndex % 2 === 0 ? clampedIndex : clampedIndex - 1;
-          frameObj = framesCache.current.get(`${set}_${nearestEven}`);
+      // Pre-decode a small sliding window ahead/behind current scroll position
+      for (let o = -3; o <= 6; o++) {
+        const preIdx = snappedIndex + o * stride;
+        if (preIdx >= 0 && preIdx < TOTAL_FRAMES) {
+          ensureDecoded(set, preIdx);
         }
+      }
 
-        if (frameObj) {
-          drawFrame(frameObj);
-          lastDrawnIndex.current = clampedIndex;
-          frameStore.setFrame(frameObj, clampedIndex, set);
+      if (snappedIndex !== lastDrawnIndex.current) {
+        const direct = framesCache.current.get(`${set}_${snappedIndex}`);
+        if (direct) {
+          drawFrame(direct);
+          lastDrawnIndex.current = snappedIndex;
+          frameStore.setFrame(direct, snappedIndex, set);
+        } else {
+          const nearest = findNearestDecoded(set, clampedIndex, stride);
+          if (nearest && nearest.idx !== lastDrawnIndex.current) {
+            drawFrame(nearest.frame);
+            lastDrawnIndex.current = nearest.idx;
+            frameStore.setFrame(nearest.frame, nearest.idx, set);
+          }
         }
       }
 
@@ -277,15 +365,19 @@ export const BackgroundVideoCanvas = () => {
 
     rafId = requestAnimationFrame(renderLoop);
     return () => cancelAnimationFrame(rafId);
-  }, [drawFrame]);
+  }, [drawFrame, ensureDecoded]);
 
   // Global Scroll Scrubbing: Whole page scroll drives frames 0 to 238
   useEffect(() => {
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReducedMotion) return;
 
+    let st;
+    const onLoadRefresh = () => ScrollTrigger.refresh();
+    window.addEventListener('load', onLoadRefresh);
+
     const timer = setTimeout(() => {
-      ScrollTrigger.create({
+      st = ScrollTrigger.create({
         trigger: document.body,
         start: 'top top',
         end: 'bottom bottom',
@@ -300,6 +392,8 @@ export const BackgroundVideoCanvas = () => {
 
     return () => {
       clearTimeout(timer);
+      window.removeEventListener('load', onLoadRefresh);
+      if (st) st.kill();
     };
   }, []);
 
@@ -315,11 +409,6 @@ export const BackgroundVideoCanvas = () => {
         </div>
       )}
 
-      {/* 
-        Rock-solid 1:1 Background Canvas:
-        No artificial scale, no mouse transform offset.
-        Guarantees 100% pixel-perfect alignment with foreground canvas.
-      */}
       <div className="absolute inset-0 w-full h-full">
         <canvas
           ref={canvasRef}
@@ -330,12 +419,12 @@ export const BackgroundVideoCanvas = () => {
         />
       </div>
 
-      {/* Cinematic Editorial Scrim: Preserves subject while keeping text razor-sharp */}
+      {/* Cinematic Editorial Scrim */}
       <div className="absolute inset-0 bg-gradient-to-b from-[#0B0709]/75 via-[#0B0709]/25 to-[#0B0709]/85 pointer-events-none" />
       <div className="absolute inset-0 bg-radial from-transparent via-[#0B0709]/35 to-[#0B0709]/80 pointer-events-none" />
 
       {/* Deep Burgundy Atmospheric Glows */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[850px] h-[550px] bg-radial from-[#8A1F37]/20 via-[#520D1D]/8 to-transparent blur-3xl pointer-events-none" />
+      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[380px] h-[280px] md:w-[850px] md:h-[550px] bg-radial from-[#8A1F37]/20 via-[#520D1D]/8 to-transparent blur-3xl pointer-events-none" />
     </div>
   );
 };
